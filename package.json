@@ -9,7 +9,7 @@
     "check": "tsx scripts/check-once.ts",
     "check:dry": "tsx scripts/check-once.ts --dry",
     "get-chat-id": "node get_chat_id.js",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --import ./test/setup.ts --test test/*.test.ts"
   },
   "keywords": ["dou", "vacancies", "telegram", "tracker"],
   "author": "",
