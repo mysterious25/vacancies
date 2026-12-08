@@ -135,3 +135,13 @@ server.listen(PORT, "0.0.0.0", () => {
       scheduleTicks();
     });
 });
+
+// Railway sends SIGTERM when replacing a deployment; exit cleanly instead of being killed.
+// Seen-file writes are atomic (tmp + rename), so stopping mid-check loses nothing.
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => {
+    console.log(`👋 ${signal}: зупиняюсь`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}
