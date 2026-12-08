@@ -5,6 +5,8 @@ export interface Vacancy {
   company: string;
   location: string;
   date: string;
+  /** DOU search query this vacancy was found by (shown in Telegram). */
+  search?: string;
 }
 
 export type DeliveryStatus = "pending" | "sent";
@@ -21,7 +23,7 @@ export interface Env {
   MANUAL_TRIGGER_SECRET: string;
   /** Absolute or relative path to seen JSON (Railway Volume: /data/seen_vacancies.json) */
   SEEN_FILE: string;
-  /** DOU RSS search query. Default: React */
+  /** DOU RSS search queries, comma-separated (e.g. "React, graphic designer"). Default: React */
   DOU_SEARCH: string;
   /** When true, only vacancies dated today in Europe/Kyiv are notified. */
   ONLY_TODAY: boolean;

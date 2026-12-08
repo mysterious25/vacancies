@@ -30,7 +30,7 @@ export default defineRailway(() => {
       AUTH_API_KEY: preserve(),
 
       SEEN_FILE: "/data/seen_vacancies.json",
-      DOU_SEARCH: "React",
+      DOU_SEARCH: "React, graphic designer",
       ONLY_TODAY: "true",
       CHECK_INTERVAL_MINUTES: "5",
       MAX_SEEN: "100",

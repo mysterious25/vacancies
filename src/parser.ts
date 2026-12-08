@@ -1,6 +1,12 @@
 import * as cheerio from "cheerio";
 import type { Vacancy } from "./types";
 
+/** Splits DOU_SEARCH ("React, graphic designer") into individual queries. */
+export function parseSearches(value: string): string[] {
+  const searches = value.split(",").map((item) => item.trim()).filter(Boolean);
+  return [...new Set(searches)];
+}
+
 export function douFeedUrl(search: string): string {
   const url = new URL("https://jobs.dou.ua/vacancies/feeds/");
   url.searchParams.set("search", search);

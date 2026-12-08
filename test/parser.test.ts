@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UA_MONTHS, fetchVacancies, isToday, parseRssXml } from "../src/parser";
+import { UA_MONTHS, fetchVacancies, isToday, parseRssXml, parseSearches } from "../src/parser";
 
 function kyivDayMonth(offsetDays: number): { day: number; monthIndex: number } {
   const formatted = new Intl.DateTimeFormat("en-CA", {
@@ -79,4 +79,9 @@ test("parseRssXml decodes DOU's double-encoded titles", () => {
   const [vacancy] = parseRssXml(xml);
   assert.equal(vacancy.title, "Senior Azure DevOps & AI Engineer");
   assert.equal(vacancy.company, "AppRecode");
+});
+
+test("parseSearches splits DOU_SEARCH by comma, trims, and drops blanks and duplicates", () => {
+  assert.deepEqual(parseSearches("React, graphic designer ,, React"), ["React", "graphic designer"]);
+  assert.deepEqual(parseSearches("React"), ["React"]);
 });

@@ -1,4 +1,4 @@
-import { douFeedUrl, fetchVacancies, isToday } from "./parser";
+import { douFeedUrl, fetchVacancies, isToday, parseSearches } from "./parser";
 import { loadSeenVacancies, saveSeenVacancies, trimSeen } from "./storage";
 import { delay, sendTelegramNotification } from "./telegram";
 import type { CheckOptions, Env, SeenRecord, Vacancy } from "./types";
@@ -25,6 +25,36 @@ function isRetryable(record: SeenRecord): boolean {
   return record.status === "pending" && record.attempts < MAX_DELIVERY_ATTEMPTS;
 }
 
+/**
+ * Fetches every comma-separated search. A failing search is logged and skipped so the
+ * others still notify; if all of them fail, the error is thrown.
+ */
+async function fetchAllSearches(searchSetting: string): Promise<Vacancy[]> {
+  const searches = parseSearches(searchSetting);
+  const vacancies: Vacancy[] = [];
+  const errors: string[] = [];
+
+  for (const search of searches) {
+    console.log(`📡 URL: ${douFeedUrl(search)}`);
+    try {
+      const found = await fetchVacancies(search);
+      console.log(`   «${search}»: ${found.length}`);
+      for (const vacancy of found) {
+        if (!vacancies.some((item) => item.id === vacancy.id)) vacancies.push({ ...vacancy, search });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`❌ Пошук «${search}» не вдався: ${message}`);
+      errors.push(`«${search}»: ${message}`);
+    }
+  }
+
+  if (errors.length === searches.length) {
+    throw new Error(errors.join("; "));
+  }
+  return vacancies;
+}
+
 export async function checkVacancies(env: Env, options: CheckOptions): Promise<CheckResult> {
   const dryRun = options.dryRun;
   const notify = options.notify ?? ((vacancy: Vacancy) => sendTelegramNotification(env, vacancy));
@@ -34,10 +64,9 @@ export async function checkVacancies(env: Env, options: CheckOptions): Promise<C
   if (dryRun) {
     console.log("🧪 DRY RUN: без Telegram і без запису seen");
   }
-  console.log(`📡 URL: ${douFeedUrl(env.DOU_SEARCH)}`);
   console.log(`📅 Фільтрація за сьогодні: ${env.ONLY_TODAY ? "Увімкнено" : "Вимкнено"}`);
 
-  const currentVacancies = options.vacancies ?? (await fetchVacancies(env.DOU_SEARCH));
+  const currentVacancies = options.vacancies ?? (await fetchAllSearches(env.DOU_SEARCH));
   console.log(`📊 Знайдено вакансій: ${currentVacancies.length}`);
 
   const seenVacancies = await loadSeenVacancies(env);

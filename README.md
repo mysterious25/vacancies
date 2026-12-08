@@ -8,7 +8,7 @@ Node-сервіс на [Railway](https://railway.app): за розкладом �
 
 1. Процес стартує, слухає `PORT` (health + ручний `/run`).
 2. Одразу робить першу перевірку, далі `setInterval` кожні `CHECK_INTERVAL_MINUTES` (за замовчуванням 5).
-3. Тягне `https://jobs.dou.ua/vacancies/feeds/?search=<DOU_SEARCH>&descr=1`.
+3. Для кожного запиту з `DOU_SEARCH` тягне `https://jobs.dou.ua/vacancies/feeds/?search=<запит>&descr=1`. Якщо DOU блокує IP сервера (403), фід береться через Jina Reader.
 4. Якщо `ONLY_TODAY=true` (за замовчуванням), лишає вакансії за сьогодні (`Europe/Kyiv`).
 5. Нова = id ще немає в `SEEN_FILE`.
 6. Запис спочатку має стан `pending`. Після успішного Telegram він стає `sent`. Якщо відправка впала, запис лишається `pending` і повторюється на наступному тіку, максимум 5 спроб. `MAX_SEEN` витісняє лише `sent`.
@@ -90,7 +90,7 @@ curl "https://YOUR-RAILWAY-DOMAIN/run?secret=YOUR_MANUAL_TRIGGER_SECRET&dry=1"
 
 Усе керується змінними середовища (значення за замовчуванням у дужках):
 
-- `DOU_SEARCH` (`React`) — пошуковий запит RSS.
+- `DOU_SEARCH` (`React`) — пошукові запити RSS через кому, напр. `React, graphic designer`. У повідомленні видно, за яким запитом знайдено вакансію.
 - `ONLY_TODAY` (`true`) — слати лише вакансії за сьогодні в `Europe/Kyiv`. `false` шле будь-яку ще не бачену вакансію з фіду, тож після простою через північ нічого не губиться.
 - `CHECK_INTERVAL_MINUTES` (`5`) — пауза між перевірками.
 - `MAX_SEEN` (`100`) — скільки успішно відправлених вакансій пам’ятати. Записи `pending` цей ліміт не витісняє.

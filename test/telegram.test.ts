@@ -63,3 +63,8 @@ test("sendTelegramNotification throws when the 429 retry also fails", async () =
   await assert.rejects(() => sendTelegramNotification(env, vacancy, fetcher), /Telegram sendMessage failed: 429/);
   assert.equal(calls, 2);
 });
+
+test("formatVacancyMessage shows the search the vacancy was found by", () => {
+  assert.match(formatVacancyMessage({ ...vacancy, search: "graphic designer" }), /🔎 graphic designer/);
+  assert.doesNotMatch(formatVacancyMessage(vacancy), /🔎/);
+});

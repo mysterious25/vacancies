@@ -19,7 +19,9 @@ export function formatVacancyMessage(vacancy: Vacancy): string {
     `📌 ${escapeHtml(vacancy.title)}\n` +
     `🏢 ${escapeHtml(company)}\n` +
     `📍 ${escapeHtml(location)}\n` +
-    `📅 ${escapeHtml(date)}\n\n` +
+    `📅 ${escapeHtml(date)}\n` +
+    (vacancy.search ? `🔎 ${escapeHtml(vacancy.search)}\n` : "") +
+    `\n` +
     `🔗 <a href="${href}">${escapeHtml(vacancy.link)}</a>`
   );
 }
