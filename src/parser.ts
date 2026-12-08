@@ -168,10 +168,33 @@ const DOU_HEADERS = {
   "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8",
 };
 
-export async function fetchVacancies(search: string): Promise<Vacancy[]> {
-  const response = await fetch(douFeedUrl(search), { headers: DOU_HEADERS });
+// DOU blocks many datacenter IPs (e.g. Railway) with 403; Jina Reader fetches from its own IPs.
+const BLOCKED_STATUSES = new Set([403, 429, 503]);
 
-  if (!response.ok) {
+async function fetchViaJina(url: string, fetcher: typeof fetch): Promise<Response> {
+  const jinaUrl = `https://r.jina.ai/${url}`;
+  const headers: Record<string, string> = { "X-Return-Format": "html" };
+  const apiKey = process.env.JINA_API_KEY?.trim();
+  if (apiKey) {
+    const response = await fetcher(jinaUrl, { headers: { ...headers, Authorization: `Bearer ${apiKey}` } });
+    // 401/402: bad key or empty balance — fall back to Jina's keyless free tier.
+    if (response.status !== 401 && response.status !== 402) return response;
+  }
+  return fetcher(jinaUrl, { headers });
+}
+
+export async function fetchVacancies(search: string, fetcher: typeof fetch = fetch): Promise<Vacancy[]> {
+  const url = douFeedUrl(search);
+  let response = await fetcher(url, { headers: DOU_HEADERS });
+
+  if (BLOCKED_STATUSES.has(response.status)) {
+    const directStatus = `${response.status} ${response.statusText}`;
+    console.warn(`⚠️  DOU відповів ${directStatus}, пробую через Jina Reader`);
+    response = await fetchViaJina(url, fetcher);
+    if (!response.ok) {
+      throw new Error(`DOU request failed: ${directStatus}; via Jina: ${response.status} ${response.statusText}`);
+    }
+  } else if (!response.ok) {
     throw new Error(`DOU request failed: ${response.status} ${response.statusText}`);
   }
 

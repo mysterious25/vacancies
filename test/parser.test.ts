@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { UA_MONTHS, isToday, parseRssXml } from "../src/parser";
+import { UA_MONTHS, fetchVacancies, isToday, parseRssXml } from "../src/parser";
 
 function kyivDayMonth(offsetDays: number): { day: number; monthIndex: number } {
   const formatted = new Intl.DateTimeFormat("en-CA", {
@@ -44,4 +44,32 @@ test("parseRssXml reads title, company, location, and vacancy id", () => {
   assert.equal(vacancy.company, "Acme");
   assert.equal(vacancy.location, "Київ");
   assert.equal(vacancy.link, "https://jobs.dou.ua/vacancies/12345/");
+});
+
+test("fetchVacancies falls back to Jina when DOU returns 403, and drops a key with no balance", async () => {
+  const rss = `<?xml version="1.0"?><rss><channel><item><title>React Developer в Acme</title><link>https://jobs.dou.ua/companies/acme/vacancies/123/</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+  const calls: { url: string; auth?: string }[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+    calls.push({ url, auth });
+    if (url.startsWith("https://jobs.dou.ua")) return new Response("blocked", { status: 403, statusText: "Forbidden" });
+    if (auth) return new Response("no balance", { status: 402 });
+    return new Response(rss, { status: 200 });
+  };
+
+  const previous = process.env.JINA_API_KEY;
+  process.env.JINA_API_KEY = "test-key";
+  try {
+    const vacancies = await fetchVacancies("React", fetcher);
+    assert.equal(vacancies.length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.JINA_API_KEY;
+    else process.env.JINA_API_KEY = previous;
+  }
+
+  assert.equal(calls.length, 3);
+  assert.ok(calls[1].url.startsWith("https://r.jina.ai/https://jobs.dou.ua/"));
+  assert.equal(calls[1].auth, "Bearer test-key");
+  assert.equal(calls[2].auth, undefined);
 });
