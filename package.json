@@ -11,7 +11,12 @@
     "get-chat-id": "node get_chat_id.js",
     "test": "node --import tsx --import ./test/setup.ts --test test/*.test.ts"
   },
-  "keywords": ["dou", "vacancies", "telegram", "tracker"],
+  "keywords": [
+    "dou",
+    "vacancies",
+    "telegram",
+    "tracker"
+  ],
   "author": "",
   "license": "MIT",
   "engines": {
@@ -23,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
+    "railway": "^3.20.3",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2"
   }
