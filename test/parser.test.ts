@@ -73,3 +73,10 @@ test("fetchVacancies falls back to Jina when DOU returns 403, and drops a key wi
   assert.equal(calls[1].auth, "Bearer test-key");
   assert.equal(calls[2].auth, undefined);
 });
+
+test("parseRssXml decodes DOU's double-encoded titles", () => {
+  const xml = `<?xml version="1.0"?><rss><channel><item><title>Senior Azure DevOps &amp;amp; AI Engineer в AppRecode, віддалено</title><link>https://jobs.dou.ua/companies/apprecode/vacancies/379132/</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+  const [vacancy] = parseRssXml(xml);
+  assert.equal(vacancy.title, "Senior Azure DevOps & AI Engineer");
+  assert.equal(vacancy.company, "AppRecode");
+});

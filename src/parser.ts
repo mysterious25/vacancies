@@ -145,6 +145,19 @@ function vacancyFromFeedItem(rawTitle: string, link: string, pubDate: string): V
   };
 }
 
+const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+// DOU double-encodes titles ("&amp;amp;"), so the XML parser leaves "&amp;" behind; decode one more level.
+export function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
+    if (code[0] === "#") {
+      const point = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(point) && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+    }
+    return NAMED_ENTITIES[code.toLowerCase()] ?? entity;
+  });
+}
+
 export function parseRssXml(xml: string): Vacancy[] {
   const $ = cheerio.load(xml, { xml: true });
   const vacancies: Vacancy[] = [];
@@ -152,7 +165,7 @@ export function parseRssXml(xml: string): Vacancy[] {
   $("item").each((_index, element) => {
     const $item = $(element);
     const vacancy = vacancyFromFeedItem(
-      $item.find("title").first().text().trim(),
+      decodeHtmlEntities($item.find("title").first().text().trim()),
       $item.find("link").first().text().trim(),
       $item.find("pubDate").first().text().trim(),
     );
