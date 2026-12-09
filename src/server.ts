@@ -1,6 +1,7 @@
 import http from "node:http";
 import { checkVacancies } from "./check";
-import { loadEnv } from "./loadEnv";
+import { loadEnv, telegramTargetFor } from "./loadEnv";
+import { parseSearches } from "./parser";
 import type { Env } from "./types";
 
 const PORT = Number(process.env.PORT || 3000);
@@ -73,6 +74,10 @@ const server = http.createServer(async (req, res) => {
         service: "dou-vacancy-tracker",
         intervalMinutes: env.CHECK_INTERVAL_MINUTES,
         search: env.DOU_SEARCH,
+        routes: parseSearches(env.DOU_SEARCH).map((search) => ({
+          search,
+          ownBot: telegramTargetFor(env, search).ownBot,
+        })),
         onlyToday: env.ONLY_TODAY,
         lastSuccessAt: health.lastSuccessAt,
         lastError: health.lastError,
@@ -112,14 +117,18 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("🚀 DOU vacancy tracker (Railway)");
   console.log(`🌐 Listening on 0.0.0.0:${PORT}`);
   console.log(`📁 SEEN_FILE: ${env.SEEN_FILE}`);
-  console.log(`🔎 Search: ${env.DOU_SEARCH}`);
   console.log(`📅 Only today: ${env.ONLY_TODAY}`);
   console.log(`⏰ Interval: ${env.CHECK_INTERVAL_MINUTES} min`);
 
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-    console.warn("⚠️  Telegram не налаштовано (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)");
-  } else {
-    console.log("✅ Telegram налаштовано");
+  for (const search of parseSearches(env.DOU_SEARCH)) {
+    const target = telegramTargetFor(env, search);
+    if (!target.botToken || !target.chatId) {
+      console.warn(`⚠️  «${search}»: Telegram не налаштовано`);
+    } else if (target.ownBot) {
+      console.log(`✅ «${search}» → чат ${target.chatId} (окремий бот)`);
+    } else {
+      console.log(`✅ «${search}» → чат ${target.chatId} (бот за замовчуванням)`);
+    }
   }
 
   if (!env.MANUAL_TRIGGER_SECRET) {

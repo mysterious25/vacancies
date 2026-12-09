@@ -192,7 +192,11 @@ const BLOCKED_STATUSES = new Set([403, 429, 503]);
 
 async function fetchViaJina(url: string, fetcher: typeof fetch): Promise<Response> {
   const jinaUrl = `https://r.jina.ai/${url}`;
-  const headers: Record<string, string> = { "X-Return-Format": "html" };
+  // Default Jina cache is about an hour, so a vacancy published minutes ago is missing.
+  const headers: Record<string, string> = {
+    "X-Return-Format": "html",
+    "X-Cache-Tolerance": "0",
+  };
   const apiKey = process.env.JINA_API_KEY?.trim();
   if (apiKey) {
     const response = await fetcher(jinaUrl, { headers: { ...headers, Authorization: `Bearer ${apiKey}` } });

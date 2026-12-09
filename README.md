@@ -8,16 +8,18 @@ Node-сервіс на [Railway](https://railway.app): за розкладом �
 
 1. Процес стартує, слухає `PORT` (health + ручний `/run`).
 2. Одразу робить першу перевірку, далі `setInterval` кожні `CHECK_INTERVAL_MINUTES` (за замовчуванням 5).
-3. Для кожного запиту з `DOU_SEARCH` тягне `https://jobs.dou.ua/vacancies/feeds/?search=<запит>&descr=1`. Якщо DOU блокує IP сервера (403), фід береться через Jina Reader.
+3. Для кожного запиту з `DOU_SEARCH` тягне `https://jobs.dou.ua/vacancies/feeds/?search=<запит>&descr=1`. Якщо DOU блокує IP сервера (403), фід береться через Jina Reader без кешу (`X-Cache-Tolerance: 0`), інакше свіжа вакансія може не потрапити у відповідь.
 4. Якщо `ONLY_TODAY=true` (за замовчуванням), лишає вакансії за сьогодні (`Europe/Kyiv`).
 5. Нова = id ще немає в `SEEN_FILE`.
 6. Запис спочатку має стан `pending`. Після успішного Telegram він стає `sent`. Якщо відправка впала, запис лишається `pending` і повторюється на наступному тіку, максимум 5 спроб. `MAX_SEEN` витісняє лише `sent`.
+7. React іде в бот із `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`. Пошук `graphic designer` іде в `TELEGRAM_BOT_TOKEN_GRAPHIC_DESIGNER` / `TELEGRAM_CHAT_ID_GRAPHIC_DESIGNER`, якщо вони задані. Інакше цей пошук теж іде в бот за замовчуванням.
 
 ```mermaid
 flowchart LR
   RailwayProc["Railway Node"] -->|"кожні 5 хв"| DouRss["DOU RSS"]
   RailwayProc --> SeenFile["SEEN_FILE на Volume"]
-  RailwayProc --> Telegram["Telegram"]
+  RailwayProc -->|"React"| ReactBot["Telegram React"]
+  RailwayProc -->|"graphic designer"| DesignBot["Telegram design"]
 ```
 
 ## Структура
@@ -63,8 +65,8 @@ curl "http://localhost:3000/run?secret=YOUR_MANUAL_TRIGGER_SECRET&dry=1"
 1. [railway.app](https://railway.app) → New Project → Deploy from GitHub → репо `vacancies`.
 2. Variables:
 
-   - `TELEGRAM_BOT_TOKEN`
-   - `TELEGRAM_CHAT_ID`
+   - `TELEGRAM_BOT_TOKEN` і `TELEGRAM_CHAT_ID` — бот для React
+   - `TELEGRAM_BOT_TOKEN_GRAPHIC_DESIGNER` і `TELEGRAM_CHAT_ID_GRAPHIC_DESIGNER` — бот для дизайну
    - `MANUAL_TRIGGER_SECRET`
    - `SEEN_FILE=/data/seen_vacancies.json`
    - за потреби: `DOU_SEARCH`, `ONLY_TODAY`, `CHECK_INTERVAL_MINUTES`, `MAX_SEEN`
@@ -91,6 +93,8 @@ curl "https://YOUR-RAILWAY-DOMAIN/run?secret=YOUR_MANUAL_TRIGGER_SECRET&dry=1"
 Усе керується змінними середовища (значення за замовчуванням у дужках):
 
 - `DOU_SEARCH` (`React`) — пошукові запити RSS через кому, напр. `React, graphic designer`. У повідомленні видно, за яким запитом знайдено вакансію.
+- `TELEGRAM_BOT_TOKEN` і `TELEGRAM_CHAT_ID` — бот для React і для будь-якого пошуку без окремого бота.
+- Окремий бот для пошуку: `TELEGRAM_BOT_TOKEN_<КЛЮЧ>` і `TELEGRAM_CHAT_ID_<КЛЮЧ>`. Ключ — це запит великими літерами, пробіли стають `_`. Для `graphic designer` це `TELEGRAM_BOT_TOKEN_GRAPHIC_DESIGNER` і `TELEGRAM_CHAT_ID_GRAPHIC_DESIGNER`. Повтор невдалої відправки йде в той самий бот, бо пошук зберігається разом із вакансією.
 - `ONLY_TODAY` (`true`) — слати лише вакансії за сьогодні в `Europe/Kyiv`. `false` шле будь-яку ще не бачену вакансію з фіду, тож після простою через північ нічого не губиться.
 - `CHECK_INTERVAL_MINUTES` (`5`) — пауза між перевірками.
 - `MAX_SEEN` (`100`) — скільки успішно відправлених вакансій пам’ятати. Записи `pending` цей ліміт не витісняє.

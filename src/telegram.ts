@@ -1,3 +1,4 @@
+import { telegramTargetFor } from "./loadEnv";
 import type { Env, Vacancy } from "./types";
 
 export function escapeHtml(text: string): string {
@@ -35,21 +36,28 @@ export async function sendTelegramNotification(
   vacancy: Vacancy,
   fetcher: typeof fetch = fetch,
 ): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-    console.log("Telegram не налаштовано. Пропускаємо сповіщення.");
+  const target = telegramTargetFor(env, vacancy.search);
+  if (!target.botToken || !target.chatId) {
+    console.log(`Telegram не налаштовано для «${vacancy.search || "за замовчуванням"}». Пропускаємо сповіщення.`);
     return;
   }
 
-  await postMessage(env, formatVacancyMessage(vacancy), true, fetcher);
-  console.log(`✅ Сповіщення відправлено: ${vacancy.title}`);
+  await postMessage(target.botToken, target.chatId, formatVacancyMessage(vacancy), true, fetcher);
+  console.log(`✅ Сповіщення відправлено: ${vacancy.title}${vacancy.search ? ` (${vacancy.search})` : ""}`);
 }
 
-async function postMessage(env: Env, text: string, allowRetry: boolean, fetcher: typeof fetch): Promise<void> {
-  const response = await fetcher(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+async function postMessage(
+  botToken: string,
+  chatId: string,
+  text: string,
+  allowRetry: boolean,
+  fetcher: typeof fetch,
+): Promise<void> {
+  const response = await fetcher(`https://api.telegram.org/bot${botToken}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      chat_id: env.TELEGRAM_CHAT_ID,
+      chat_id: chatId,
       text,
       parse_mode: "HTML",
       disable_web_page_preview: false,
@@ -59,7 +67,7 @@ async function postMessage(env: Env, text: string, allowRetry: boolean, fetcher:
   if (response.status === 429 && allowRetry) {
     const retryAfter = await readRetryAfterSeconds(response);
     await delay(retryAfter * 1000);
-    await postMessage(env, text, false, fetcher);
+    await postMessage(botToken, chatId, text, false, fetcher);
     return;
   }
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { searchEnvKey } from "../src/loadEnv";
 import { escapeHtml, formatVacancyMessage, sendTelegramNotification } from "../src/telegram";
 import type { Env, Vacancy } from "../src/types";
 
@@ -22,6 +23,11 @@ const env: Env = {
   CHECK_INTERVAL_MINUTES: 10,
   MAX_SEEN: 100,
 };
+
+test("searchEnvKey matches the Telegram env suffix", () => {
+  assert.equal(searchEnvKey("graphic designer"), "GRAPHIC_DESIGNER");
+  assert.equal(searchEnvKey("React"), "REACT");
+});
 
 test("escapeHtml escapes characters that break Telegram HTML", () => {
   assert.equal(escapeHtml(`A & B <C>`), "A &amp; B &lt;C&gt;");
@@ -67,4 +73,27 @@ test("sendTelegramNotification throws when the 429 retry also fails", async () =
 test("formatVacancyMessage shows the search the vacancy was found by", () => {
   assert.match(formatVacancyMessage({ ...vacancy, search: "graphic designer" }), /🔎 graphic designer/);
   assert.doesNotMatch(formatVacancyMessage(vacancy), /🔎/);
+});
+
+test("design vacancies go to their own bot and React stays on the default bot", async () => {
+  const routed: Env = {
+    ...env,
+    telegramBySearch: {
+      GRAPHIC_DESIGNER: { botToken: "design-token", chatId: "99" },
+    },
+  };
+  const seen: { url: string; chatId: string }[] = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    const body = JSON.parse(String(init?.body)) as { chat_id: string };
+    seen.push({ url: String(input), chatId: body.chat_id });
+    return jsonResponse(200, {});
+  };
+
+  await sendTelegramNotification(routed, { ...vacancy, search: "graphic designer" }, fetcher);
+  await sendTelegramNotification(routed, { ...vacancy, search: "React" }, fetcher);
+
+  assert.equal(seen[0].url, "https://api.telegram.org/botdesign-token/sendMessage");
+  assert.equal(seen[0].chatId, "99");
+  assert.equal(seen[1].url, "https://api.telegram.org/bottoken/sendMessage");
+  assert.equal(seen[1].chatId, "42");
 });

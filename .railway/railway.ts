@@ -25,6 +25,8 @@ export default defineRailway(() => {
       // Secrets: values live only in Railway; preserve() keeps whatever is set there.
       TELEGRAM_BOT_TOKEN: preserve(),
       TELEGRAM_CHAT_ID: preserve(),
+      TELEGRAM_BOT_TOKEN_GRAPHIC_DESIGNER: preserve(),
+      TELEGRAM_CHAT_ID_GRAPHIC_DESIGNER: preserve(),
       MANUAL_TRIGGER_SECRET: preserve(),
       JINA_API_KEY: preserve(),
       AUTH_API_KEY: preserve(),

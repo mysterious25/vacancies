@@ -1,6 +1,13 @@
 import "dotenv/config";
 import type { Env } from "./types";
 
+export interface TelegramTarget {
+  botToken: string;
+  chatId: string;
+  /** True when this search has its own token or chat id. */
+  ownBot: boolean;
+}
+
 function parseBool(value: string | undefined, fallback: boolean): boolean {
   if (value === undefined || value.trim() === "") return fallback;
   const normalized = value.trim().toLowerCase();
@@ -14,6 +21,38 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed <= 0) return fallback;
   return parsed;
+}
+
+/** "graphic designer" -> GRAPHIC_DESIGNER, matching TELEGRAM_BOT_TOKEN_GRAPHIC_DESIGNER. */
+export function searchEnvKey(search: string): string {
+  return search
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function loadTelegramBySearch(): NonNullable<Env["telegramBySearch"]> {
+  const routes: NonNullable<Env["telegramBySearch"]> = {};
+  for (const [name, raw] of Object.entries(process.env)) {
+    const value = raw?.trim();
+    if (!value) continue;
+
+    let key = "";
+    let field: "botToken" | "chatId" | null = null;
+    if (name.startsWith("TELEGRAM_BOT_TOKEN_")) {
+      key = name.slice("TELEGRAM_BOT_TOKEN_".length);
+      field = "botToken";
+    } else if (name.startsWith("TELEGRAM_CHAT_ID_")) {
+      key = name.slice("TELEGRAM_CHAT_ID_".length);
+      field = "chatId";
+    }
+    if (!key || !field) continue;
+
+    routes[key] ??= {};
+    routes[key][field] = value;
+  }
+  return routes;
 }
 
 export function loadEnv(): Env {
@@ -36,5 +75,16 @@ export function loadEnv(): Env {
     ONLY_TODAY,
     CHECK_INTERVAL_MINUTES,
     MAX_SEEN,
+    telegramBySearch: loadTelegramBySearch(),
+  };
+}
+
+export function telegramTargetFor(env: Env, search: string | undefined): TelegramTarget {
+  const key = search ? searchEnvKey(search) : "";
+  const override = key ? env.telegramBySearch?.[key] : undefined;
+  return {
+    botToken: override?.botToken || env.TELEGRAM_BOT_TOKEN,
+    chatId: override?.chatId || env.TELEGRAM_CHAT_ID,
+    ownBot: Boolean(override?.botToken || override?.chatId),
   };
 }

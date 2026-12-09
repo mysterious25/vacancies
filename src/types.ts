@@ -29,6 +29,12 @@ export interface Env {
   ONLY_TODAY: boolean;
   CHECK_INTERVAL_MINUTES: number;
   MAX_SEEN: number;
+  /**
+   * Per-search Telegram destination. Key is `searchEnvKey(search)`,
+   * e.g. "graphic designer" -> GRAPHIC_DESIGNER.
+   * A missing field falls back to TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID.
+   */
+  telegramBySearch?: Record<string, { botToken?: string; chatId?: string }>;
 }
 
 export interface CheckOptions {

@@ -48,13 +48,13 @@ test("parseRssXml reads title, company, location, and vacancy id", () => {
 
 test("fetchVacancies falls back to Jina when DOU returns 403, and drops a key with no balance", async () => {
   const rss = `<?xml version="1.0"?><rss><channel><item><title>React Developer в Acme</title><link>https://jobs.dou.ua/companies/acme/vacancies/123/</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
-  const calls: { url: string; auth?: string }[] = [];
+  const calls: { url: string; auth?: string; cache?: string }[] = [];
   const fetcher: typeof fetch = async (input, init) => {
     const url = String(input);
-    const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
-    calls.push({ url, auth });
+    const headers = init?.headers as Record<string, string> | undefined;
+    calls.push({ url, auth: headers?.Authorization, cache: headers?.["X-Cache-Tolerance"] });
     if (url.startsWith("https://jobs.dou.ua")) return new Response("blocked", { status: 403, statusText: "Forbidden" });
-    if (auth) return new Response("no balance", { status: 402 });
+    if (headers?.Authorization) return new Response("no balance", { status: 402 });
     return new Response(rss, { status: 200 });
   };
 
@@ -72,6 +72,7 @@ test("fetchVacancies falls back to Jina when DOU returns 403, and drops a key wi
   assert.ok(calls[1].url.startsWith("https://r.jina.ai/https://jobs.dou.ua/"));
   assert.equal(calls[1].auth, "Bearer test-key");
   assert.equal(calls[2].auth, undefined);
+  assert.equal(calls[2].cache, "0");
 });
 
 test("parseRssXml decodes DOU's double-encoded titles", () => {
